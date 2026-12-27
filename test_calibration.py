@@ -167,6 +167,68 @@ class TestCalibration(unittest.TestCase):
         for bad in [-1,float('nan'),float('inf'),True,10001,'1']:
             with self.subTest(bad=bad), self.assertRaises(ValueError): self.p.predict(s,IDENTITY,estimate(s),bad)
 
+    def selection_case(self, holdout_values=(80,80)):
+        d=profile_doc()
+        d['anchors'].insert(1, dict(context_tokens=5120,samples_step_ms=[79,80,81],source='fit'))
+        d['validation_points']=[dict(context_tokens=x,samples_step_ms=[y-1,y,y+1],source='heldout')
+                                for x,y in zip((4096,6144),holdout_values)]
+        s=replace(S,context_tokens=4096)
+        baseline=lambda ctx: {'optimistic_step_ms':50,'serial_step_ms':80,'fits':True}
+        return LatencyProfile.parse(d,Scenario),s,baseline
+
+    def test_selection_uses_fit_only_and_gate_does_not_switch(self):
+        p,s,b=self.selection_case()
+        q,_,_=self.selection_case((50,50))
+        self.assertEqual(p.select_method(b)['method'],'serial')
+        self.assertEqual(q.select_method(b)['method'],'serial')
+        self.assertTrue(p.select_method(b)['passes_comparison'])
+        self.assertFalse(q.select_method(b)['passes_comparison'])
+        r=q.predict(s,IDENTITY,b(s.context_tokens),10,b,True)
+        self.assertEqual(r['status'],'selected_method_fails_holdout_comparison')
+        self.assertIsNone(r['tokens_per_s'])
+
+    def test_selection_returns_raw_with_evidence(self):
+        p,s,b=self.selection_case()
+        r=p.predict(s,IDENTITY,b(s.context_tokens),10,b,True)
+        self.assertEqual(r['status'],'selected_raw_serial')
+        self.assertEqual(r['median_step_ms'],80)
+        self.assertEqual(r['tokens_per_s'],s.batch*1000/80)
+        self.assertNotIn('anchor_repeat_min_step_ms',r)
+
+    def test_selection_gate_applies_to_selected_method(self):
+        p,s,b=self.selection_case((75,75))
+        r=p.predict(s,IDENTITY,b(s.context_tokens),5,b,True)
+        self.assertEqual(r['status'],'heldout_error_exceeds_limit')
+        self.assertIsNone(r['median_step_ms'])
+
+    def test_selection_refuses_lack_of_evidence(self):
+        s=replace(S,context_tokens=5120)
+        r=self.p.predict(s,IDENTITY,estimate(s),10,lambda ctx:estimate(replace(s,context_tokens=ctx)),True)
+        self.assertEqual(r['status'],'insufficient_comparative_evidence')
+        self.assertIsNone(r['tokens_per_s'])
+
+    def test_selection_preserves_measured_anchor(self):
+        s=replace(S,context_tokens=2048)
+        r=self.p.predict(s,IDENTITY,estimate(s),0,None,True)
+        self.assertEqual(r['status'],'measured_anchor')
+
+    def test_real_interleaved_recorded_selection(self):
+        root=ROOT/'validation'
+        p=LatencyProfile.parse(strict_json(root/'qwen-cpu-interleaved-profile.json'),Scenario)
+        s=Scenario(**strict_json(root/'qwen-cpu-scenario.json'))
+        baseline=lambda ctx:estimate(replace(s,context_tokens=ctx))
+        selection=p.select_method(baseline)
+        self.assertEqual(selection['method'],'interpolation')
+        self.assertTrue(selection['passes_comparison'])
+        self.assertAlmostEqual(selection['heldout_mean_absolute_latency_error_pct']['interpolation'],5.5520539656351175)
+        s=replace(s,context_tokens=176)
+        self.assertEqual(p.predict(s,p.identity,estimate(s),7,baseline,True)['status'],'interpolated')
+        self.assertEqual(p.predict(s,p.identity,estimate(s),5,baseline,True)['status'],'heldout_error_exceeds_limit')
+
+    def test_selection_cli_requires_profile(self):
+        r=subprocess.run([sys.executable,str(ROOT/'computebudget.py'),str(ROOT/'example.json'),'--select-profile-method'],capture_output=True,text=True)
+        self.assertEqual(r.returncode,2)
+
     def test_cli_gate_requires_profile(self):
         r=subprocess.run([sys.executable,str(ROOT/'computebudget.py'),str(ROOT/'example.json'),'--max-profile-error-pct','10'],capture_output=True,text=True)
         self.assertEqual(r.returncode,2); self.assertIn('requires --profile',r.stderr)

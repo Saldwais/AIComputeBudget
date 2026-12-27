@@ -115,10 +115,13 @@ def main(argv=None):
     parser.add_argument("--profile", type=Path, help="optional measured latency profile (JSON)")
     parser.add_argument("--profile-identity", type=Path, help="required caller-asserted runtime/model/hardware identity JSON when using --profile")
     parser.add_argument("--max-profile-error-pct", type=float, help="refuse interpolation if maximum held-out absolute latency error exceeds this caller-specified percent")
+    parser.add_argument("--select-profile-method", action="store_true", help="select using anchors only and gate with independent holdouts")
     args=parser.parse_args(argv)
     try:
         if (args.profile is None) != (args.profile_identity is None):
             raise ValueError("--profile and --profile-identity must be supplied together")
+        if args.profile is None and args.select_profile_method:
+            raise ValueError("--select-profile-method requires --profile")
         if args.profile is None and args.max_profile_error_pct is not None:
             raise ValueError("--max-profile-error-pct requires --profile")
         s=Scenario(**strict_json(args.scenario))
@@ -129,7 +132,7 @@ def main(argv=None):
             def attach_calibration(raw, scenario):
                 def baseline_at(context):
                     return estimate(Scenario(**{**asdict(scenario),"context_tokens":context}))
-                return {**raw, "calibration": profile.predict(scenario,identity,raw,args.max_profile_error_pct,baseline_at)}
+                return {**raw, "calibration": profile.predict(scenario,identity,raw,args.max_profile_error_pct,baseline_at,args.select_profile_method)}
             if args.contexts:
                 report=[attach_calibration(r,Scenario(**{**asdict(s),"context_tokens":r["context_tokens"]})) for r in report]
             else:

@@ -177,7 +177,37 @@ class LatencyProfile:
                                                               for mode in ('optimistic','serial')}
         return summary
 
-    def predict(self, scenario, identity, raw, max_validation_error_pct=None, baseline_at=None):
+    def select_method(self, baseline_at):
+        """Select using interior anchors only; holdouts never influence the choice."""
+        if baseline_at is None or len(self.anchors) < 3 or len(self.validation_points) < 2:
+            return None
+        errs = {k: [] for k in ('serial', 'optimistic', 'interpolation')}
+        def error(pred, observed):
+            return 100 * abs(pred - observed) / observed
+        for a, p, b in zip(self.anchors, self.anchors[1:], self.anchors[2:]):
+            raw = baseline_at(p.context_tokens)
+            w = (p.context_tokens - a.context_tokens) / (b.context_tokens - a.context_tokens)
+            predictions = {'serial': raw['serial_step_ms'], 'optimistic': raw['optimistic_step_ms'],
+                           'interpolation': (1-w)*a.latency_ms + w*b.latency_ms}
+            for method, pred in predictions.items():
+                errs[method].append(error(pred, p.latency_ms))
+        fit = {method: sum(e)/len(e) for method,e in errs.items()}
+        chosen = min(fit, key=fit.get)
+        heldout = self.validation_summary(baseline_at)
+        points = heldout['points']
+        means = {**heldout['raw_mean_absolute_latency_error_pct'],
+                 'interpolation': heldout['mean_absolute_latency_error_pct']}
+        maxima = {mode: max(r[f'raw_{mode}_absolute_latency_error_pct'] for r in points)
+                  for mode in ('serial','optimistic')}
+        maxima['interpolation'] = heldout['max_absolute_latency_error_pct']
+        return {'method': chosen, 'fit_mean_absolute_latency_error_pct': fit,
+                'fit_point_count': len(self.anchors)-2,
+                'heldout_mean_absolute_latency_error_pct': means,
+                'heldout_max_absolute_latency_error_pct': maxima,
+                'passes_comparison': means[chosen] <= min(means['serial'], means['optimistic']),
+                'scope': 'leave-one-interior-anchor-out selection; independent holdouts only gate, never choose a winner'}
+
+    def predict(self, scenario, identity, raw, max_validation_error_pct=None, baseline_at=None, select_method=False):
         self.check_compatibility(scenario, identity)
         if max_validation_error_pct is not None and (isinstance(max_validation_error_pct, bool) or
                 not isinstance(max_validation_error_pct, (int,float)) or not 0 <= max_validation_error_pct <= 10000 or
@@ -196,6 +226,26 @@ class LatencyProfile:
         if estimate is None:
             report['status'] = 'outside_profile_range'
             return report
+        if select_method:
+            selection = self.select_method(baseline_at)
+            report['method_selection'] = selection
+            if estimate['status'] == 'interpolated':
+                if selection is None:
+                    report['status'] = 'insufficient_comparative_evidence'
+                    return report
+                method = selection['method']
+                if not selection['passes_comparison']:
+                    report['status'] = 'selected_method_fails_holdout_comparison'
+                    return report
+                if max_validation_error_pct is not None and selection['heldout_max_absolute_latency_error_pct'][method] > max_validation_error_pct:
+                    report['status'] = 'heldout_error_exceeds_limit'
+                    return report
+                if method != 'interpolation':
+                    report['status'] = 'selected_raw_' + method
+                    report['median_step_ms'] = raw[method+'_step_ms']
+                    report['tokens_per_s'] = scenario.batch * 1000 / report['median_step_ms']
+                    report['variation_scope'] = 'raw estimate selected by anchor evidence; no predictive variation interval'
+                    return report
         if (estimate['status'] == 'interpolated' and max_validation_error_pct is not None and
                 report['validation']['max_absolute_latency_error_pct'] > max_validation_error_pct):
             report['status'] = 'heldout_error_exceeds_limit'

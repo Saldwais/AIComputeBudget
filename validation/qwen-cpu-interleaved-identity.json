@@ -1,0 +1,9 @@
+{
+  "model_sha256": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+  "runtime_id": "llama.cpp b6000 build 4762ad73; CPU-only K/V=f16; batch=2048 ubatch=512; no flash attention; 1 sequence",
+  "hardware_id": "AMD EPYC 9V74 shared cloud CPU, December 27 2026 recorded host profile (not portable); interleaved session 04:15-04:18 UTC",
+  "threads": 1,
+  "gpu_layers": 0,
+  "generation_tokens": 32,
+  "context_convention": "prefilled depth plus 16-token decode midpoint proxy; latency is whole 32-token generation time divided by 32"
+}

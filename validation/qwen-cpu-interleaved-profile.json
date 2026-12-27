@@ -1,0 +1,83 @@
+{
+  "schema_version": 1,
+  "profile_id": "qwen2.5-cpu-interleaved-2026-12-27",
+  "identity": {
+    "model_sha256": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+    "runtime_id": "llama.cpp b6000 build 4762ad73; CPU-only K/V=f16; batch=2048 ubatch=512; no flash attention; 1 sequence",
+    "hardware_id": "AMD EPYC 9V74 shared cloud CPU, December 27 2026 recorded host profile (not portable); interleaved session 04:15-04:18 UTC",
+    "threads": 1,
+    "gpu_layers": 0,
+    "generation_tokens": 32,
+    "context_convention": "prefilled depth plus 16-token decode midpoint proxy; latency is whole 32-token generation time divided by 32"
+  },
+  "reference_scenario": {
+    "parameters": 630167424,
+    "layers": 24,
+    "kv_heads": 2,
+    "head_dim": 64,
+    "weight_bits": 6.162835710149308,
+    "kv_bits": 16,
+    "batch": 1,
+    "devices": 1,
+    "memory_gib_per_device": 1,
+    "reserved_gib_per_device": 0,
+    "extra_workspace_gib_per_device": 0,
+    "device_tflops": 0.08035370580193364,
+    "device_bandwidth_gb_s": 18.343480988338104,
+    "efficiency": 1,
+    "collective_bytes_per_step": 0,
+    "network_gb_s": 1,
+    "collective_latency_us": 0,
+    "collectives_per_step": 0,
+    "kv_sharded": true
+  },
+  "anchors": [
+    {
+      "context_tokens": 80,
+      "samples_step_ms": [
+        39.33253878125,
+        72.08914171875,
+        46.9631905
+      ],
+      "source": "llama-bench interleaved three rounds; depth 64; 2026-12-27T04:15:42Z, 2026-12-27T04:16:42Z, 2026-12-27T04:17:24Z"
+    },
+    {
+      "context_tokens": 336,
+      "samples_step_ms": [
+        43.337130125,
+        49.2303809375,
+        63.9395590625
+      ],
+      "source": "llama-bench interleaved three rounds; depth 320; 2026-12-27T04:15:54Z, 2026-12-27T04:16:46Z, 2026-12-27T04:16:57Z"
+    },
+    {
+      "context_tokens": 656,
+      "samples_step_ms": [
+        54.896005875,
+        52.20308634375,
+        62.18543328125
+      ],
+      "source": "llama-bench interleaved three rounds; depth 640; 2026-12-27T04:16:04Z, 2026-12-27T04:16:24Z, 2026-12-27T04:17:04Z"
+    }
+  ],
+  "validation_points": [
+    {
+      "context_tokens": 176,
+      "samples_step_ms": [
+        50.01875821875,
+        71.04372121875,
+        42.8310739375
+      ],
+      "source": "llama-bench interleaved three rounds; depth 160; 2026-12-27T04:16:00Z, 2026-12-27T04:16:36Z, 2026-12-27T04:16:53Z"
+    },
+    {
+      "context_tokens": 496,
+      "samples_step_ms": [
+        59.90340878125,
+        55.79894353125,
+        43.20260871875
+      ],
+      "source": "llama-bench interleaved three rounds; depth 480; 2026-12-27T04:15:45Z, 2026-12-27T04:16:15Z, 2026-12-27T04:17:16Z"
+    }
+  ]
+}
