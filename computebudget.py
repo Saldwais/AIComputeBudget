@@ -5,6 +5,7 @@ from dataclasses import dataclass, asdict
 import json
 import math
 from pathlib import Path
+from calibration import LatencyProfile, strict_json
 
 
 def num(value, name, low, high):
@@ -111,10 +112,28 @@ def main(argv=None):
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("scenario", type=Path)
     parser.add_argument("--contexts", type=int, nargs="+", help="Sweep context lengths")
+    parser.add_argument("--profile", type=Path, help="optional measured latency profile (JSON)")
+    parser.add_argument("--profile-identity", type=Path, help="required caller-asserted runtime/model/hardware identity JSON when using --profile")
+    parser.add_argument("--max-profile-error-pct", type=float, help="refuse interpolation if maximum held-out absolute latency error exceeds this caller-specified percent")
     args=parser.parse_args(argv)
     try:
-        s=Scenario(**json.loads(args.scenario.read_text(encoding="utf-8")))
+        if (args.profile is None) != (args.profile_identity is None):
+            raise ValueError("--profile and --profile-identity must be supplied together")
+        if args.profile is None and args.max_profile_error_pct is not None:
+            raise ValueError("--max-profile-error-pct requires --profile")
+        s=Scenario(**strict_json(args.scenario))
         report=sweep(s,args.contexts) if args.contexts else estimate(s)
+        if args.profile is not None:
+            profile=LatencyProfile.parse(strict_json(args.profile),Scenario)
+            identity=strict_json(args.profile_identity)
+            def attach_calibration(raw, scenario):
+                def baseline_at(context):
+                    return estimate(Scenario(**{**asdict(scenario),"context_tokens":context}))
+                return {**raw, "calibration": profile.predict(scenario,identity,raw,args.max_profile_error_pct,baseline_at)}
+            if args.contexts:
+                report=[attach_calibration(r,Scenario(**{**asdict(s),"context_tokens":r["context_tokens"]})) for r in report]
+            else:
+                report=attach_calibration(report,s)
     except (ValueError, TypeError, OSError) as exc:
         parser.exit(2,f"Error: {exc}\n")
     print(json.dumps(report, indent=2, allow_nan=False))

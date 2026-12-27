@@ -16,6 +16,38 @@ python -m unittest discover -v
 
 The synthetic example is a 7B-parameter decoder, 16-bit weights/KV cache, 8 concurrent sequences, 4,096 tokens, and two hypothetical accelerators. The model reports 13.04 GiB total weights, 4 GiB KV, 9.52 GiB required per device including explicit workspace, 22 GiB usable per device, a modeled memory-bandwidth bottleneck, and optimistic vs serialized arithmetic throughput estimates of approximately 262 and 248 tokens/s. These are **not hardware benchmark results**.
 
+## Optional measured latency profile (interpolation only)
+
+The default calculator remains unchanged. Raw optimistic and serial estimates can differ considerably from measured decode throughput. If you have real measured repeated decode latencies for an **exact model, runtime and hardware setup**, add a measured profile; matching a profile is a caller assertion, **not** hardware detection or attestation.
+
+```sh
+python computebudget.py validation/qwen-cpu-scenario.json \
+  --profile validation/qwen-cpu-profile.json \
+  --profile-identity validation/qwen-cpu-identity.json \
+  --contexts 144 400 784 1400
+```
+
+The bundled profile contains an actual Qwen CPU experiment, not measurements on your own machine. Use it to reproduce the report, not predict your hardware. See [measured-profile evaluation](validation/measured-profile-evaluation.md) for the complete baseline comparison, holdouts and limitations. A tighter caller-defined maximum held-out error can suppress interpolated throughput entirely:
+
+```sh
+python computebudget.py validation/qwen-cpu-scenario.json \
+  --profile validation/qwen-cpu-profile.json \
+  --profile-identity validation/qwen-cpu-identity.json \
+  --contexts 400 784 1400 --max-profile-error-pct 15
+```
+
+Profile JSON schema v1 (see the [real example](validation/qwen-cpu-profile.json)):
+
+- `schema_version`: integer 1; `profile_id`: nonempty string.
+- `identity`: exact model artifact SHA-256, runtime/build ID including all execution settings, hardware ID, thread count, GPU layer count, generation length and context convention. Supply the same explicit identity independently in `--profile-identity`; all fields must match. For a different host, model, runtime or execution setup, collect a new profile; identical labels alone cannot prove equivalence.
+- `reference_scenario`: all standard calculator fields **except** `context_tokens`; every field must exactly match the requested scenario (numeric equivalence permitted). Refuse mismatches, including batch, device count, precision and raw compute/bandwidth assumptions.
+- `anchors`: at least two strictly increasing context-token points with `samples_step_ms` (3–1,000 finite positive measured repeats, in milliseconds **per decode step for the entire batch**, not per output token or whole generation sequence) and a nonempty `source` describing provenance. For batch size 1 this equals per-token latency. Context convention must match the benchmark; a sequence generating multiple tokens is not one static context. Source labels are caller-supplied.
+- `validation_points`: at least one point, same schema, strictly inside the anchor range and disjoint from anchors. These values are used only to report observed error; the interpolation is fitted to anchors only. Holdout design/provenance is caller responsibility.
+
+For an exact anchor, return `measured_anchor`; between anchors, linearly interpolate repeat median latency in milliseconds (`interpolated`), then compute `batch * 1000 / median_step_ms` tokens/s. Never extrapolate: `outside_profile_range` yields null latency and throughput. If modeled memory does not fit, `estimated_capacity_insufficient` suppresses throughput. If `--max-profile-error-pct` is supplied and the maximum held-out absolute latency error exceeds it, interpolation returns `heldout_error_exceeds_limit` with null latency and throughput; exact measured anchor values remain available. This optional limit is a caller policy, not a calibrated confidence threshold.
+
+The additional `calibration` object reports anchor range, repeat count and local repeat extrema (interpolated minima/maxima between anchor points), plus observed held-out mean/max absolute percentage latency error and the two **unmodified raw** baseline errors. These extrema are descriptive measurement variation, not prediction intervals, hardware guarantees, or verified uncertainty bounds. The best estimator may vary by workload and load; if the serialized calculation is closer than the interpolation, the report shows that explicitly. The tool never quietly replaces either raw estimate. JSON loading rejects duplicate keys and non-finite constants.
+
 ## Input units and assumptions
 
 Copy the sample JSON and supply your own parameter count, layers, KV heads, head dimension, precision in bits, batch, context length, device count, per-device memory capacity/reservation/workspace (GiB), compute (decimal TFLOP/s), bandwidth (decimal GB/s), and efficiency factor. Weight tensors are perfectly balanced across devices. KV cache can be sharded evenly or fully replicated. Specify collective traffic in **aggregate critical-path bytes per decode step per device**, effective network GB/s, per-collective latency in microseconds, and count per step. A single device must specify no collectives. Inputs are checked for valid ranges and finite values.
@@ -39,4 +71,4 @@ MIT • Saleh Aldwais, Ph.D.
 
 ## QA coverage
 
-25 distinct unittest methods: weight precision; KV cache formula; per-device sharding and replication; capacity equality and memory exhaustion; context sweep and monotonicity; compute/bandwidth/network dominance; compute and network timing equations; throughput estimate ordering; single-device and latency-only cases; invalid, nonfinite and oversized inputs; valid and invalid CLI invocations. Synthetic scenarios only.
+58 distinct unittest methods (25 original, 33 calibration-focused): weight precision; KV cache formula; per-device sharding and replication; capacity equality and memory exhaustion; context sweep and monotonicity; compute/bandwidth/network dominance; compute and network timing equations; throughput estimate ordering; single-device and latency-only cases; invalid, nonfinite and oversized inputs; valid and invalid CLI invocations. The original tests use synthetic scenarios. Calibration tests include synthetic controls, true recorded CPU sample regression, strict identity and configuration checks, held-out gating, no extrapolation and raw CLI equivalence. Static recorded-sample tests do not rerun the actual benchmark.

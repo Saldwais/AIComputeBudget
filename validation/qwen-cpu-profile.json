@@ -1,0 +1,93 @@
+{
+  "schema_version": 1,
+  "profile_id": "qwen2.5-cpu-heldout-2026-12-27",
+  "identity": {
+    "model_sha256": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+    "runtime_id": "llama.cpp b6000 build 4762ad73; CPU-only K/V=f16; batch=2048 ubatch=512; no flash attention; 1 sequence",
+    "hardware_id": "AMD EPYC 9V74 shared cloud CPU, December 27 2026 recorded host profile (not portable)",
+    "threads": 1,
+    "gpu_layers": 0,
+    "generation_tokens": 32,
+    "context_convention": "prefilled depth plus 16-token decode midpoint proxy; latency is whole 32-token generation time divided by 32"
+  },
+  "reference_scenario": {
+    "parameters": 630167424,
+    "layers": 24,
+    "kv_heads": 2,
+    "head_dim": 64,
+    "weight_bits": 6.162835710149308,
+    "kv_bits": 16,
+    "batch": 1,
+    "devices": 1,
+    "memory_gib_per_device": 1,
+    "reserved_gib_per_device": 0,
+    "extra_workspace_gib_per_device": 0,
+    "device_tflops": 0.08035370580193364,
+    "device_bandwidth_gb_s": 18.343480988338104,
+    "efficiency": 1,
+    "collective_bytes_per_step": 0,
+    "network_gb_s": 1,
+    "collective_latency_us": 0,
+    "collectives_per_step": 0,
+    "kv_sharded": true
+  },
+  "anchors": [
+    {
+      "context_tokens": 144,
+      "samples_step_ms": [
+        36.114097125,
+        34.697768375,
+        39.421929375,
+        39.77957771875,
+        35.40328325
+      ],
+      "source": "Prior pinned CPU measurement, depth 128; validation/llama-cpu-heldout-calibration.md"
+    },
+    {
+      "context_tokens": 528,
+      "samples_step_ms": [
+        40.58348209375,
+        43.01804121875,
+        40.86699996875,
+        41.4175535625,
+        38.2693855
+      ],
+      "source": "Prior pinned CPU measurement, depth 512; validation/llama-cpu-heldout-calibration.md"
+    },
+    {
+      "context_tokens": 1040,
+      "samples_step_ms": [
+        50.812472,
+        41.87556853125,
+        49.5566153125,
+        44.09831228125,
+        39.94071859375
+      ],
+      "source": "Prior pinned CPU measurement, depth 1024; validation/llama-cpu-heldout-calibration.md"
+    }
+  ],
+  "validation_points": [
+    {
+      "context_tokens": 400,
+      "samples_step_ms": [
+        40.9196855625,
+        52.25663009375,
+        46.743812625,
+        44.70955009375,
+        42.65431553125
+      ],
+      "source": "New predeclared independent held-out depth 384; validation/measured-profile-evaluation.md"
+    },
+    {
+      "context_tokens": 784,
+      "samples_step_ms": [
+        53.04563025,
+        47.72629728125,
+        54.42994540625,
+        70.87493553125,
+        82.6357776875
+      ],
+      "source": "New predeclared independent held-out depth 768; validation/measured-profile-evaluation.md"
+    }
+  ]
+}
