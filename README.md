@@ -1,5 +1,7 @@
 # AIComputeBudget
 
+![AIComputeBudget marketing illustration](docs/marketing/project-cover.jpg)
+
 [![CI](https://github.com/Saldwais/AIComputeBudget/actions/workflows/ci.yml/badge.svg)](https://github.com/Saldwais/AIComputeBudget/actions/workflows/ci.yml)
 
 A dependency-free planning calculator for the AI inference memory/compute/network gap. Estimate dense decoder weight and KV memory, capacity/headroom, approximate decode phase times and the modeled dominant bottleneck, and sweep context lengths.
