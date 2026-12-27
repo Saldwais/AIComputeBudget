@@ -36,3 +36,7 @@ Copy the sample JSON and supply your own parameter count, layers, KV heads, head
 This is an intentionally simplified decode calculator, not a benchmark, guaranteed latency/throughput bound on real systems, transformer training analysis, scheduler, or auto-optimizer. Neglects prefill, allocator details, quantization metadata, CPU/offload, MoE, cache reuse, kernel fusion, token heterogeneity, grouped-query attention with more query than KV heads, paging, nonuniform tensor partitioning, collective topology/contention and many implementation details. Both model timings are estimates; neither is necessarily a bound on observed performance. Supply measured throughput and memory values before making resource decisions. No external API, network access, model download or GPUs required.
 
 MIT • Saleh Aldwais, Ph.D.
+
+## QA coverage
+
+25 distinct unittest methods: weight precision; KV cache formula; per-device sharding and replication; capacity equality and memory exhaustion; context sweep and monotonicity; compute/bandwidth/network dominance; compute and network timing equations; throughput estimate ordering; single-device and latency-only cases; invalid, nonfinite and oversized inputs; valid and invalid CLI invocations. Synthetic scenarios only.
