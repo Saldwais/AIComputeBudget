@@ -40,6 +40,13 @@ class TestCompute(unittest.TestCase):
     def test_invalid(self):
         for c in [dict(devices=0),dict(batch=True),dict(weight_bits=0),dict(context_tokens=0),dict(network_gb_s=0),dict(efficiency=math.nan),dict(reserved_gib_per_device=24),dict(kv_sharded='false'),dict(devices=1),dict(collectives_per_step=0),dict(extra_workspace_gib_per_device=-1)]:
             with self.subTest(change=c),self.assertRaises(ValueError): replace(S,**c)
+    def test_huge_integer(self):
+        with self.assertRaises(ValueError): replace(S,device_tflops=10**400)
+    def test_context_monotonicity(self):
+        outputs=sweep(S,[128,256,512,1024,2048,4096,8192])
+        self.assertTrue(all(b['required_gib_per_device']>=a['required_gib_per_device'] for a,b in zip(outputs,outputs[1:])))
+    def test_exact_capacity(self):
+        s=replace(S,memory_gib_per_device=estimate(S)['required_gib_per_device']+S.reserved_gib_per_device); self.assertTrue(estimate(s)['fits'])
     def test_cli(self):
         p=subprocess.run([sys.executable,str(ROOT/'computebudget.py'),str(ROOT/'example.json'),'--contexts','2048','4096'],capture_output=True,text=True,check=True); self.assertEqual(len(json.loads(p.stdout)),2)
     def test_cli_bad(self):
