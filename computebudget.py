@@ -8,7 +8,7 @@ from pathlib import Path
 
 
 def num(value, name, low, high):
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or not low <= value <= high:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not low <= value <= high or not math.isfinite(value):
         raise ValueError(f"{name} must be finite and in [{low}, {high}]")
     return float(value)
 
