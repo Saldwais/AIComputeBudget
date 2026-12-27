@@ -212,6 +212,19 @@ class TestCalibration(unittest.TestCase):
         r=self.p.predict(s,IDENTITY,estimate(s),0,None,True)
         self.assertEqual(r['status'],'measured_anchor')
 
+    def test_real_interleaved_recorded_selection(self):
+        root=ROOT/'validation'
+        p=LatencyProfile.parse(strict_json(root/'qwen-cpu-interleaved-profile.json'),Scenario)
+        s=Scenario(**strict_json(root/'qwen-cpu-scenario.json'))
+        baseline=lambda ctx:estimate(replace(s,context_tokens=ctx))
+        selection=p.select_method(baseline)
+        self.assertEqual(selection['method'],'interpolation')
+        self.assertTrue(selection['passes_comparison'])
+        self.assertAlmostEqual(selection['heldout_mean_absolute_latency_error_pct']['interpolation'],5.5520539656351175)
+        s=replace(s,context_tokens=176)
+        self.assertEqual(p.predict(s,p.identity,estimate(s),7,baseline,True)['status'],'interpolated')
+        self.assertEqual(p.predict(s,p.identity,estimate(s),5,baseline,True)['status'],'heldout_error_exceeds_limit')
+
     def test_selection_cli_requires_profile(self):
         r=subprocess.run([sys.executable,str(ROOT/'computebudget.py'),str(ROOT/'example.json'),'--select-profile-method'],capture_output=True,text=True)
         self.assertEqual(r.returncode,2)
