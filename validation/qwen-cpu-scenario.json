@@ -1,0 +1,22 @@
+{
+  "parameters": 630167424,
+  "layers": 24,
+  "kv_heads": 2,
+  "head_dim": 64,
+  "weight_bits": 6.162835710149308,
+  "kv_bits": 16,
+  "batch": 1,
+  "context_tokens": 144,
+  "devices": 1,
+  "memory_gib_per_device": 1,
+  "reserved_gib_per_device": 0,
+  "extra_workspace_gib_per_device": 0,
+  "device_tflops": 0.08035370580193364,
+  "device_bandwidth_gb_s": 18.343480988338104,
+  "efficiency": 1,
+  "collective_bytes_per_step": 0,
+  "network_gb_s": 1,
+  "collective_latency_us": 0,
+  "collectives_per_step": 0,
+  "kv_sharded": true
+}
