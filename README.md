@@ -1,6 +1,8 @@
 # AIComputeBudget
 
-![AIComputeBudget marketing illustration](docs/marketing/project-cover.jpg)
+[![AIComputeBudget project showcase and documented evidence](docs/marketing/project-evidence.jpg)](https://github.com/Saldwais/AIComputeBudget/blob/main/validation/case-studies/smollm2-135m-cpu.md)
+
+**[Explore the documented evidence](https://github.com/Saldwais/AIComputeBudget/blob/main/validation/case-studies/smollm2-135m-cpu.md)** · [View original project artwork](docs/marketing/project-cover.jpg)
 
 [![CI](https://github.com/Saldwais/AIComputeBudget/actions/workflows/ci.yml/badge.svg)](https://github.com/Saldwais/AIComputeBudget/actions/workflows/ci.yml)
 
