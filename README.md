@@ -80,3 +80,15 @@ MIT • Saleh Aldwais, Ph.D.
 ## QA coverage
 
 65 distinct unittest methods (25 original, 40 calibration-focused): weight precision; KV cache formula; per-device sharding and replication; capacity equality and memory exhaustion; context sweep and monotonicity; compute/bandwidth/network dominance; compute and network timing equations; throughput estimate ordering; single-device and latency-only cases; invalid, nonfinite and oversized inputs; valid and invalid CLI invocations. The original tests use synthetic scenarios. Calibration tests include synthetic controls, true recorded CPU sample regression, strict identity and configuration checks, held-out gating, no extrapolation and raw CLI equivalence. Static recorded-sample tests do not rerun the actual benchmark.
+
+## Memory capacity planning
+
+```sh
+python computebudget.py example.json --capacity
+```
+
+Finds the largest batch that fits at the supplied context length and, separately, the longest context that fits at the supplied batch. Zero means even one does not fit. Both results use the same memory calculation as the default estimate and are capped at the supported input maximum. This option cannot be combined with context sweeps or latency profiles.
+
+## Latest verification
+
+On December 30, 2026, `python3 -m unittest discover -v`: **69/69 tests passed**. See [verification results](validation/2026-12-30-development.md). Model estimates only; no hardware benchmark was run.

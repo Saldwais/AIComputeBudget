@@ -108,10 +108,44 @@ def sweep(s: Scenario, contexts: list[int]) -> list[dict]:
     return [dict(context_tokens=t, **estimate(Scenario(**{**asdict(s),"context_tokens":t}))) for t in contexts]
 
 
+def capacity(s: Scenario) -> dict:
+    """Find memory-capacity limits using the same arithmetic as estimate().
+
+    The two limits are alternatives: maximum batch at the supplied context,
+    and maximum context at the supplied batch.
+    """
+    gib=2**30
+    usable=s.memory_gib_per_device-s.reserved_gib_per_device
+    weights=s.parameters*s.weight_bits/8/s.devices
+    limit=10**12
+
+    def largest(field):
+        def fits(n):
+            batch,context=(n,s.context_tokens) if field=="batch" else (s.batch,n)
+            total_kv=2*s.layers*s.kv_heads*s.head_dim*batch*context*s.kv_bits/8
+            kv_per=total_kv/(s.devices if s.kv_sharded else 1)
+            required=(weights+kv_per)/gib+s.extra_workspace_gib_per_device
+            return required<=usable
+        lo,hi=0,limit
+        while lo<hi:
+            mid=(lo+hi+1)//2
+            if fits(mid): lo=mid
+            else: hi=mid-1
+        return {"maximum":lo,"none_fit":lo==0,"validation_limit_reached":lo==limit}
+
+    batch=largest("batch")
+    context=largest("context_tokens")
+    return {"maximum_batch_at_context":{"context_tokens":s.context_tokens,**batch},
+            "maximum_context_at_batch":{"batch":s.batch,**context},
+            "current":estimate(s),
+            "limitations":"Memory capacity only. The two maximums are alternatives, not one configuration. Does not check model context limits or latency."}
+
+
 def main(argv=None):
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("scenario", type=Path)
     parser.add_argument("--contexts", type=int, nargs="+", help="Sweep context lengths")
+    parser.add_argument("--capacity", action="store_true", help="Find maximum batch and maximum context that fit in memory")
     parser.add_argument("--profile", type=Path, help="optional measured latency profile (JSON)")
     parser.add_argument("--profile-identity", type=Path, help="required caller-asserted runtime/model/hardware identity JSON when using --profile")
     parser.add_argument("--max-profile-error-pct", type=float, help="refuse interpolation if maximum held-out absolute latency error exceeds this caller-specified percent")
@@ -124,8 +158,13 @@ def main(argv=None):
             raise ValueError("--select-profile-method requires --profile")
         if args.profile is None and args.max_profile_error_pct is not None:
             raise ValueError("--max-profile-error-pct requires --profile")
+        if args.capacity and (args.contexts or args.profile is not None):
+            raise ValueError("--capacity cannot be combined with --contexts or --profile")
         s=Scenario(**strict_json(args.scenario))
-        report=sweep(s,args.contexts) if args.contexts else estimate(s)
+        if args.capacity:
+            report=capacity(s)
+        else:
+            report=sweep(s,args.contexts) if args.contexts else estimate(s)
         if args.profile is not None:
             profile=LatencyProfile.parse(strict_json(args.profile),Scenario)
             identity=strict_json(args.profile_identity)
